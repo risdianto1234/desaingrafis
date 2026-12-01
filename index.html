@@ -1,0 +1,1217 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CBT Exam Guard Pro - Desain Grafis</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body, html {
+      font-family: 'Inter', sans-serif;
+      -webkit-user-select: none;
+      -moz-user-select: none;
+      -ms-user-select: none;
+      user-select: none;
+      touch-action: manipulation;
+    }
+
+    .admin-selectable {
+      -webkit-user-select: text;
+      -moz-user-select: text;
+      -ms-user-select: text;
+      user-select: text;
+    }
+
+    @media print {
+      body:not(.admin-printing) * { visibility: hidden !important; }
+      body:not(.admin-printing)::before {
+        content: "DILARANG MENCETAK ATAU MEMOTRET SOAL UJIAN!";
+        visibility: visible;
+        font-size: 24px;
+        font-weight: bold;
+        color: red;
+        text-align: center;
+        display: block;
+        margin-top: 50px;
+      }
+    }
+
+    .watermark-bg {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(15, 23, 42, 0.015),
+        rgba(15, 23, 42, 0.015) 110px,
+        rgba(37, 99, 235, 0.03) 110px,
+        rgba(37, 99, 235, 0.03) 220px
+      );
+    }
+
+    @keyframes pulse-red {
+      0%, 100% { opacity: 0.96; }
+      50% { opacity: 1; }
+    }
+    .security-overlay { animation: pulse-red 1.6s infinite; }
+
+    .question-watermark-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      overflow: hidden;
+    }
+
+    .moving-watermark {
+      position: absolute;
+      font-weight: 900;
+      font-size: 1.15rem;
+      color: rgba(220, 38, 38, 0.14);
+      white-space: nowrap;
+      transform: rotate(-12deg);
+      transition: top 0.9s ease-in-out, left 0.9s ease-in-out;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      user-select: none;
+    }
+
+    .camera-blind-active {
+      filter: blur(25px) brightness(0.2) !important;
+      transition: filter 0.2s ease;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col antialiased watermark-bg">
+
+  <!-- TOAST NOTIFIKASI -->
+  <div id="toastBanner" class="fixed bottom-5 right-5 z-50 hidden max-w-sm w-full bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl border border-slate-700 flex items-center gap-3 transition-all">
+    <i id="toastIcon" data-lucide="info" class="w-5 h-5 text-blue-400 flex-shrink-0"></i>
+    <p id="toastMessage" class="text-xs font-medium flex-grow"></p>
+    <button type="button" onclick="hideToast()" class="text-slate-400 hover:text-white p-1 rounded-lg">
+      <i data-lucide="x" class="w-4 h-4"></i>
+    </button>
+  </div>
+
+  <!-- SECURITY OVERLAY MODAL -->
+  <div id="securityScreen" class="fixed inset-0 bg-slate-950/95 z-50 hidden flex-col items-center justify-center p-6 text-center text-white security-overlay backdrop-blur-md">
+    <div class="bg-red-950/60 p-8 rounded-2xl border border-red-500/40 max-w-md w-full shadow-2xl">
+      <div class="w-16 h-16 bg-red-600/20 text-red-400 rounded-full flex items-center justify-center mx-auto mb-4 border border-red-500/40">
+        <i data-lucide="shield-alert" class="w-10 h-10"></i>
+      </div>
+      <h2 class="text-2xl font-bold text-red-400 mb-2">PELANGGARAN DETEKSI!</h2>
+      <p id="securityReason" class="text-slate-200 text-sm mb-6 leading-relaxed">Terdeteksi upaya pindah layar, keluar layar penuh, atau pintasan terlarang selama ujian.</p>
+      <div class="bg-red-950/80 rounded-xl p-4 mb-6 border border-red-800/60">
+        <p class="text-xs text-red-300 uppercase tracking-wider font-semibold mb-1">Sisa Kesempatan (Strike)</p>
+        <span id="strikeCounter" class="text-3xl font-extrabold text-red-400">3 / 3</span>
+      </div>
+      <button type="button" onclick="resumeExam()" class="w-full py-3 bg-red-600 hover:bg-red-500 text-white font-bold rounded-xl shadow-lg transition active:scale-95 flex items-center justify-center gap-2">
+        <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+        Kembali ke Ujian &amp; Fullscreen
+      </button>
+    </div>
+  </div>
+
+  <!-- CONTAINER UTAMA -->
+  <div id="app" class="flex-grow flex flex-col">
+
+    <!-- TOP NAV -->
+    <nav id="roleNav" class="bg-slate-900 text-white px-4 sm:px-6 py-3 flex justify-between items-center text-xs shadow-md sticky top-0 z-30">
+      <div class="flex items-center gap-2.5 font-bold tracking-wide">
+        <div class="w-8 h-8 rounded-lg bg-blue-600/20 border border-blue-500/40 flex items-center justify-center">
+          <i data-lucide="shield" class="w-4 h-4 text-blue-400"></i>
+        </div>
+        <span>CBT EXAM GUARD PRO</span>
+      </div>
+      <div class="flex items-center gap-1 bg-slate-800 p-1 rounded-xl border border-slate-700">
+        <button type="button" id="btnRoleStudent" onclick="switchRole('student')" class="px-3 py-1.5 rounded-lg font-semibold transition bg-blue-600 text-white shadow">
+          Portal Siswa
+        </button>
+        <button type="button" id="btnRoleAdmin" onclick="switchRole('admin')" class="px-3 py-1.5 rounded-lg font-semibold transition text-slate-300 hover:text-white">
+          Portal Admin
+        </button>
+      </div>
+    </nav>
+
+    <!-- LOGIN SISWA -->
+    <section id="loginSection" class="flex-grow flex items-center justify-center p-4 sm:p-6">
+      <div class="bg-white p-6 sm:p-8 rounded-2xl shadow-xl max-w-md w-full border border-slate-200">
+        <div class="text-center mb-6">
+          <div class="w-14 h-14 bg-blue-600 text-white rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-md shadow-blue-500/25">
+            <i data-lucide="graduation-cap" class="w-8 h-8"></i>
+          </div>
+          <h1 class="text-2xl font-bold text-slate-800">Login Peserta Ujian</h1>
+          <p class="text-xs text-slate-500 mt-1">Desain Grafis (50 Soal - 30 Menit)</p>
+        </div>
+
+        <div class="bg-red-50 border border-red-200 rounded-xl p-3.5 mb-5 text-xs text-red-900 flex items-start gap-2.5">
+          <i data-lucide="camera-off" class="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5"></i>
+          <div class="leading-relaxed">
+            <span class="font-bold block mb-1 text-red-700">ATURAN KEAMANAN UJIAN:</span>
+            &bull; Layar menampilkan <strong>Watermark Bergerak Identitas Siswa</strong> untuk penandaan layar.<br>
+            &bull; Hindari klik kanan, salin-tempel, pindah tab, atau keluar mode layar penuh.<br>
+            &bull; Batas pelanggaran: <strong>3x Peringatan (Strike)</strong> — ujian dikumpulkan otomatis jika habis.
+          </div>
+        </div>
+
+        <form id="loginForm" onsubmit="handleStartExam(event)" class="space-y-4">
+          <div>
+            <label for="studentName" class="block text-xs font-semibold uppercase text-slate-600 mb-1">Nama Peserta</label>
+            <input type="text" id="studentName" required placeholder="Contoh: Budi Santoso" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none text-sm transition">
+          </div>
+          <div>
+            <label for="studentId" class="block text-xs font-semibold uppercase text-slate-600 mb-1">Nomor Ujian / NISN</label>
+            <input type="text" id="studentId" required placeholder="Contoh: 20261099" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none text-sm transition">
+          </div>
+          <div>
+            <label for="examSubject" class="block text-xs font-semibold uppercase text-slate-600 mb-1">Mata Pelajaran</label>
+            <select id="examSubject" required class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none text-sm bg-white transition">
+              <option value="Desain Grafis" selected>Desain Grafis</option>
+              <option value="Pemrograman Web">Pemrograman Web</option>
+              <option value="Pemrograman Perangkat Bergerak">Pemrograman Perangkat Bergerak</option>
+              <option value="Koding dan Kecerdasan Artifisial">Koding dan Kecerdasan Artifisial</option>
+            </select>
+          </div>
+          <div>
+            <label for="examToken" class="block text-xs font-semibold uppercase text-slate-600 mb-1">
+              Token Ujian (Token: <span class="text-blue-600 font-bold">CBT2026</span>)
+            </label>
+            <input type="text" id="examToken" required value="CBT2026" placeholder="Masukkan Token" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none text-sm font-mono uppercase transition">
+          </div>
+
+          <div id="loginError" class="hidden text-xs text-red-600 bg-red-50 border border-red-200 p-2.5 rounded-xl text-center font-medium"></div>
+
+          <button type="submit" class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-lg shadow-blue-600/30 transition active:scale-95 flex items-center justify-center gap-2 mt-2">
+            <i data-lucide="play-circle" class="w-5 h-5"></i>
+            Mulai Ujian Sekarang
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- LOGIN ADMIN SECTION -->
+    <section id="adminLoginSection" class="hidden flex-grow flex items-center justify-center p-4 sm:p-6">
+      <div class="bg-white p-6 sm:p-8 rounded-2xl shadow-xl max-w-md w-full border border-slate-200">
+        <div class="text-center mb-6">
+          <div class="w-14 h-14 bg-slate-900 text-white rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-md">
+            <i data-lucide="user-cog" class="w-8 h-8"></i>
+          </div>
+          <h1 class="text-2xl font-bold text-slate-800">Login Administrator</h1>
+          <p class="text-xs text-slate-500 mt-1">Portal Pengawasan &amp; Rekap Hasil Ujian</p>
+        </div>
+
+        <form id="adminLoginForm" onsubmit="handleAdminLogin(event)" class="space-y-4">
+          <div>
+            <label for="adminPassword" class="block text-xs font-semibold uppercase text-slate-600 mb-1">
+              Password Admin (Default: <span class="text-slate-900 font-bold">admin123</span>)
+            </label>
+            <input type="password" id="adminPassword" required placeholder="Masukkan Password Admin" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-slate-800 outline-none text-sm transition">
+          </div>
+          <div id="adminLoginError" class="hidden text-xs text-red-600 bg-red-50 border border-red-200 p-2.5 rounded-xl text-center font-medium"></div>
+
+          <button type="submit" class="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl shadow-lg transition active:scale-95 flex items-center justify-center gap-2">
+            <i data-lucide="log-in" class="w-5 h-5"></i>
+            Masuk ke Portal Admin
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- DASHBOARD ADMIN -->
+    <section id="adminDashboardSection" class="hidden flex-grow p-4 sm:p-6 max-w-7xl mx-auto w-full flex-col space-y-6 admin-selectable">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold text-slate-800 flex items-center gap-2">
+            <i data-lucide="layout-dashboard" class="w-6 h-6 text-blue-600"></i>
+            Dashboard Pengawasan &amp; Rekap Nilai
+          </h1>
+          <p class="text-xs text-slate-500 mt-1">Pantau nilai peserta, statistik ujian, dan catatan pelanggaran secara real-time.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="exportToCSV()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
+            <i data-lucide="download" class="w-4 h-4"></i> Ekspor CSV
+          </button>
+          <button type="button" onclick="printReport()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
+            <i data-lucide="printer" class="w-4 h-4"></i> Cetak Laporan
+          </button>
+          <button type="button" onclick="clearAllData()" class="px-4 py-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
+            <i data-lucide="trash-2" class="w-4 h-4"></i> Reset Data
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+          <div class="w-12 h-12 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center flex-shrink-0">
+            <i data-lucide="users" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <span class="text-xs text-slate-500 font-medium block">Total Peserta Ujian</span>
+            <span id="statTotalStudents" class="text-2xl font-bold text-slate-800">0</span>
+          </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+          <div class="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-xl flex items-center justify-center flex-shrink-0">
+            <i data-lucide="calculator" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <span class="text-xs text-slate-500 font-medium block">Rata-Rata Nilai</span>
+            <span id="statAvgScore" class="text-2xl font-bold text-slate-800">0</span>
+          </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+          <div class="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-xl flex items-center justify-center flex-shrink-0">
+            <i data-lucide="trending-up" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <span class="text-xs text-slate-500 font-medium block">Nilai Tertinggi</span>
+            <span id="statHighestScore" class="text-2xl font-bold text-slate-800">0</span>
+          </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+          <div class="w-12 h-12 bg-amber-50 text-amber-600 rounded-xl flex items-center justify-center flex-shrink-0">
+            <i data-lucide="trending-down" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <span class="text-xs text-slate-500 font-medium block">Nilai Terendah</span>
+            <span id="statLowestScore" class="text-2xl font-bold text-slate-800">0</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="printArea" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+        <div class="p-4 border-b border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-50">
+          <div class="relative w-full sm:w-80 no-print">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+            <input type="text" id="searchStudent" oninput="filterAdminTable()" placeholder="Cari Nama, NISN, atau Mapel..." class="w-full pl-9 pr-4 py-2 bg-white rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-blue-500 outline-none">
+          </div>
+          <div class="text-xs text-slate-500 font-medium">
+            Menampilkan <span id="recordCount" class="font-bold text-slate-800">0</span> hasil ujian
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700 text-xs uppercase font-bold border-b border-slate-200">
+                <th class="p-4">Peserta</th>
+                <th class="p-4">Mata Pelajaran</th>
+                <th class="p-4 text-center">Benar / Salah</th>
+                <th class="p-4 text-center">Nilai Akhir</th>
+                <th class="p-4">Pelanggaran (Strike)</th>
+                <th class="p-4">Waktu Selesai</th>
+                <th class="p-4 text-center no-print">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="adminResultTableBody" class="divide-y divide-slate-200 text-xs text-slate-700 font-medium"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- AREA UJIAN SISWA -->
+    <section id="examSection" class="hidden flex-grow flex-col">
+      <header class="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex items-center justify-between sticky top-0 z-20 shadow-sm">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="bg-blue-100 text-blue-700 px-2.5 py-1.5 rounded-lg font-bold text-xs uppercase tracking-wide flex-shrink-0">CBT Online</div>
+          <div class="truncate">
+            <h2 id="dispStudentName" class="font-bold text-slate-800 text-sm leading-tight truncate">Nama Peserta</h2>
+            <p id="dispStudentSubj" class="text-xs text-slate-500 truncate">Mata Pelajaran: -</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-4 flex-shrink-0">
+          <div class="flex items-center gap-2 bg-red-50 border border-red-200 text-red-700 px-3 py-1.5 rounded-xl font-mono text-sm font-bold shadow-inner">
+            <i data-lucide="clock" class="w-4 h-4 animate-pulse"></i>
+            <span id="timerDisplay">30:00</span>
+          </div>
+          <button type="button" onclick="toggleVirtualKeyboard()" class="p-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="keyboard" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">V-Keyboard</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="flex-grow p-4 sm:p-6 max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-4 gap-6">
+        <div id="questionCardBox" class="lg:col-span-3 flex flex-col bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden relative">
+
+          <div class="question-watermark-overlay">
+            <div id="movingWatermarkText" class="moving-watermark">
+              WATERMARK UJIAN RESMI<br>
+              <span id="wmStudentData">PESERTA - 2026</span>
+            </div>
+          </div>
+
+          <div class="bg-slate-50 border-b border-slate-200 px-6 py-3 flex items-center justify-between text-sm z-10">
+            <span class="font-bold text-slate-700">Soal No. <span id="currentQuestionNum" class="text-blue-600">1</span> / 50</span>
+            <span class="text-xs bg-blue-100 text-blue-700 px-3 py-1 rounded-full font-bold flex items-center gap-1">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Guard Active
+            </span>
+          </div>
+
+          <div class="p-6 flex-grow flex flex-col justify-between z-10 relative">
+            <div>
+              <div id="questionText" class="text-slate-800 font-semibold text-base sm:text-lg mb-6 leading-relaxed whitespace-pre-line"></div>
+              <div id="optionsContainer" class="space-y-3"></div>
+            </div>
+
+            <!-- VIRTUAL KEYBOARD PANEL -->
+            <div id="virtualKeyboardPanel" class="hidden mt-6 p-4 bg-slate-100 border border-slate-200 rounded-xl">
+              <div class="flex justify-between items-center mb-2">
+                <span class="text-xs font-semibold text-slate-600">Catatan Singkat (Virtual Keyboard)</span>
+                <button type="button" onclick="toggleVirtualKeyboard()" class="text-xs font-semibold text-red-600 hover:underline">Tutup</button>
+              </div>
+              <textarea id="vkTargetInput" rows="2" class="w-full p-2.5 text-sm bg-white border border-slate-300 rounded-xl outline-none mb-3 text-slate-800" placeholder="Klik tombol di bawah..." readonly></textarea>
+              <div id="vkKeys" class="grid grid-cols-7 sm:grid-cols-10 gap-1.5 text-center font-bold text-xs"></div>
+            </div>
+
+            <!-- NAVIGASI BAWAH -->
+            <div class="pt-6 border-t border-slate-100 mt-6 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2">
+                <button type="button" id="btnPrev" onclick="navigateQuestion(-1)" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-semibold text-sm transition flex items-center gap-1.5 disabled:opacity-40">
+                  <i data-lucide="chevron-left" class="w-4 h-4"></i> Sebelumnya
+                </button>
+                <button type="button" id="btnNext" onclick="navigateQuestion(1)" class="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold text-sm shadow-md transition flex items-center gap-1.5 disabled:opacity-40">
+                  Berikutnya <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                </button>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <button type="button" id="btnFlag" onclick="toggleFlag()" class="px-4 py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-300 rounded-xl font-semibold text-sm transition flex items-center gap-1.5">
+                  <i data-lucide="flag" class="w-4 h-4"></i>
+                  <span id="flagText">Ragu-ragu</span>
+                </button>
+                <button type="button" onclick="confirmSubmitExam()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm shadow-md transition flex items-center gap-1.5 active:scale-95">
+                  <i data-lucide="check-circle" class="w-4 h-4"></i> Selesai Ujian
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col justify-between">
+          <div>
+            <h3 class="font-bold text-slate-800 text-sm mb-1 flex items-center gap-2">
+              <i data-lucide="grid" class="w-4 h-4 text-blue-600"></i>
+              Navigasi Soal (50 Soal)
+            </h3>
+            <p class="text-xs text-slate-500 mb-4">Klik nomor untuk melompat.</p>
+
+            <div id="questionGrid" class="grid grid-cols-5 gap-2 max-h-80 overflow-y-auto p-1"></div>
+          </div>
+
+          <div class="border-t border-slate-100 pt-4 mt-6 space-y-2 text-xs">
+            <div class="flex items-center gap-2">
+              <span class="w-3.5 h-3.5 bg-blue-600 rounded"></span>
+              <span class="text-slate-600">Sudah Dijawab</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-3.5 h-3.5 bg-amber-400 rounded"></span>
+              <span class="text-slate-600">Ragu-ragu</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-3.5 h-3.5 bg-slate-100 border border-slate-300 rounded"></span>
+              <span class="text-slate-600">Belum Dijawab</span>
+            </div>
+          </div>
+        </div>
+      </main>
+    </section>
+
+    <!-- HASIL UJIAN SISWA -->
+    <section id="resultSection" class="hidden flex-grow flex items-center justify-center p-4 sm:p-6">
+      <div class="bg-white p-6 sm:p-8 rounded-2xl shadow-xl max-w-lg w-full border border-slate-200">
+        <div class="text-center mb-6">
+          <div class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-3">
+            <i data-lucide="award" class="w-10 h-10"></i>
+          </div>
+          <h2 class="text-2xl font-bold text-slate-800">Ujian Selesai!</h2>
+          <p class="text-xs text-slate-500 mt-1">Hasil dan ringkasan ujian telah tersimpan.</p>
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-5 mb-6 text-center">
+          <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-1">Skor Akhir Anda</span>
+          <span id="finalScore" class="text-5xl font-extrabold text-blue-600">0</span>
+          <span class="text-slate-400 font-bold text-lg"> / 100</span>
+
+          <div class="grid grid-cols-2 gap-4 mt-4 pt-4 border-t border-slate-200 text-xs">
+            <div>
+              <span class="text-slate-500 block">Jawaban Benar</span>
+              <span id="correctCount" class="text-base font-bold text-emerald-600">0</span>
+            </div>
+            <div>
+              <span class="text-slate-500 block">Jawaban Salah</span>
+              <span id="wrongCount" class="text-base font-bold text-red-600">0</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="mb-6">
+          <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+            <i data-lucide="shield-alert" class="w-4 h-4 text-amber-500"></i>
+            Catatan Keamanan (Security Log)
+          </h4>
+          <div id="securityLogList" class="bg-slate-900 text-slate-300 text-xs font-mono p-3 rounded-xl max-h-36 overflow-y-auto space-y-1 border border-slate-800"></div>
+        </div>
+
+        <button type="button" onclick="location.reload()" class="w-full py-3 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl shadow-lg transition flex items-center justify-center gap-2">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Kembali ke Halaman Utama
+        </button>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- MODAL KONFIRMASI SUBMIT -->
+  <div id="submitModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 text-center border border-slate-200">
+      <div class="w-12 h-12 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-3">
+        <i data-lucide="help-circle" class="w-6 h-6"></i>
+      </div>
+      <h3 class="text-lg font-bold text-slate-800 mb-2">Kumpulkan Jawaban?</h3>
+      <p class="text-xs text-slate-500 mb-6 leading-relaxed">Pastikan Anda telah memeriksa seluruh jawaban sebelum menyelesaikan ujian.</p>
+
+      <div class="flex gap-3">
+        <button type="button" onclick="closeSubmitModal()" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-semibold text-sm transition">
+          Batal
+        </button>
+        <button type="button" onclick="submitExam()" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold text-sm transition shadow-md">
+          Ya, Kumpulkan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const EXAM_TOKEN = "CBT2026";
+    const ADMIN_PASS = "admin123";
+    const MAX_STRIKES = 3;
+    const EXAM_DURATION_SEC = 30 * 60;
+    const STORAGE_KEY = "cbt_exam_guard_pro_results_v1";
+
+    // --- DATABASE 50 SOAL DESAIN GRAFIS ---
+    const examQuestions = [
+      { id: 1, question: "Seorang siswa membuat poster kegiatan sekolah dengan menggabungkan tulisan, gambar, warna, dan bentuk agar informasi mudah dipahami. Berdasarkan kegiatan tersebut, pengertian desain grafis yang paling tepat adalah ....", options: ["Seni menyusun gambar secara bebas", "Proses komunikasi melalui elemen visual", "Kegiatan menggambar menggunakan perangkat digital", "Teknik menghias objek menggunakan warna", "Proses mencetak gambar menjadi produk"], answer: 1 },
+      { id: 2, question: "Sebuah toko menggunakan poster digital untuk mempromosikan produk kepada masyarakat melalui media sosial. Manfaat desain grafis dalam kegiatan tersebut adalah ....", options: ["Memperindah tampilan produk semata", "Mengurangi informasi mengenai produk", "Meningkatkan daya tarik promosi visual", "Menggantikan seluruh kegiatan penjualan", "Menghilangkan kebutuhan komunikasi pelanggan"], answer: 1 },
+      { id: 3, question: "Guru membuat infografis tentang bahaya sampah plastik menggunakan gambar, simbol, dan tulisan singkat. Alasan penggunaan desain grafis tersebut adalah ....", options: ["Memperbanyak jumlah tulisan informasi", "Menghilangkan seluruh penjelasan materi", "Menyederhanakan penyampaian informasi visual", "Menggantikan seluruh proses pembelajaran", "Memperumit pemahaman informasi siswa"], answer: 1 },
+      { id: 4, question: "Sebuah perusahaan menggunakan logo, warna, dan tipografi yang sama pada kartu nama, kemasan, serta brosur. Tujuan penerapan desain tersebut adalah ....", options: ["Membuat identitas merek konsisten", "Membuat tampilan media berbeda", "Membuat produk terlihat lebih besar", "Membuat informasi semakin banyak", "Membuat warna menjadi beragam"], answer: 0 },
+      { id: 5, question: "Pemilik restoran membuat desain daftar menu menggunakan foto makanan, harga, dan tipografi yang teratur. Manfaat desain grafis yang paling terlihat adalah ....", options: ["Memperumit penyajian daftar menu", "Memudahkan pelanggan memilih makanan", "Mengurangi informasi harga makanan", "Menghilangkan kebutuhan pelayanan restoran", "Menggantikan kualitas makanan restoran"], answer: 1 },
+      { id: 6, question: "Pemerintah membuat poster keselamatan berkendara yang berisi simbol lalu lintas dan pesan singkat. Fungsi utama desain grafis dalam poster tersebut adalah ....", options: ["Menghasilkan gambar untuk hiburan", "Menyampaikan pesan keselamatan visual", "Menghias jalan dengan warna", "Menggantikan seluruh peraturan lalu lintas", "Meningkatkan jumlah kendaraan bermotor"], answer: 1 },
+      { id: 7, question: "Dua produk makanan mempunyai kualitas dan harga hampir sama. Namun, produk pertama memiliki kemasan dengan desain lebih menarik dan informatif. Keunggulan desain tersebut adalah ....", options: ["Meningkatkan daya tarik produk", "Meningkatkan berat isi produk", "Mengurangi kualitas bahan makanan", "Mengubah komposisi produk makanan", "Menghilangkan biaya produksi produk"], answer: 0 },
+      { id: 8, question: "Sebuah rumah sakit membuat infografis mengenai cara menjaga kesehatan tubuh. Penggunaan gambar dan simbol bertujuan untuk ....", options: ["Menambah panjang informasi kesehatan", "Mempermudah pemahaman pesan kesehatan", "Menghilangkan informasi penting kesehatan", "Menggantikan seluruh pelayanan kesehatan", "Memperumit penjelasan kepada pasien"], answer: 1 },
+      { id: 9, question: "Seorang pengusaha menggunakan desain konten visual secara konsisten pada media sosial untuk memperkenalkan bisnisnya. Manfaat utama tindakan tersebut adalah ....", options: ["Meningkatkan pengenalan identitas merek", "Mengurangi kebutuhan komunikasi pelanggan", "Menghilangkan seluruh pesaing bisnis", "Menggantikan seluruh kegiatan pemasaran", "Mengurangi informasi mengenai perusahaan"], answer: 0 },
+      { id: 10, question: "Sebuah poster awalnya menggunakan tulisan kecil, warna tidak serasi, dan gambar tidak teratur. Setelah diperbaiki, informasi lebih mudah dibaca. Perbaikan tersebut menunjukkan bahwa desain grafis berfungsi untuk ....", options: ["Memperbanyak elemen pada gambar", "Meningkatkan kualitas komunikasi visual", "Mengurangi seluruh informasi tulisan", "Menghilangkan kebutuhan gambar pendukung", "Mengubah semua warna menjadi hitam"], answer: 1 },
+      { id: 11, question: "Bandara menggunakan papan petunjuk dengan simbol, warna, dan panah untuk mengarahkan penumpang. Penerapan desain grafis tersebut memiliki manfaat ....", options: ["Memperindah bangunan bandara semata", "Memudahkan navigasi pengguna fasilitas", "Mengurangi jumlah petunjuk arah", "Menggantikan petugas pelayanan bandara", "Memperumit perjalanan para penumpang"], answer: 1 },
+      { id: 12, question: "Seorang penerbit membuat desain sampul buku yang sesuai dengan isi cerita agar menarik perhatian calon pembaca. Pertimbangan desain yang paling tepat adalah ....", options: ["Mengutamakan kesesuaian visual isi", "Mengutamakan jumlah warna terbanyak", "Mengutamakan ukuran gambar terbesar", "Mengutamakan hiasan tanpa makna", "Mengutamakan penggunaan huruf sebanyaknya"], answer: 0 },
+      { id: 13, question: "Sebuah organisasi lingkungan membuat kampanye pengurangan sampah menggunakan poster dan infografis. Mengapa media visual tersebut efektif digunakan?", options: ["Menyampaikan ajakan melalui gambar", "Mengurangi kebutuhan informasi masyarakat", "Menggantikan seluruh kegiatan kebersihan", "Menambah jumlah sampah plastik", "Membatasi penyebaran informasi lingkungan"], answer: 0 },
+      { id: 14, question: "Seorang guru menyusun presentasi pembelajaran dengan menggunakan diagram, ikon, dan teks singkat. Tujuan penggunaan elemen visual tersebut adalah ....", options: ["Memperbanyak halaman presentasi pembelajaran", "Memperbanyak halaman namun dengan ikon", "Mengurangi seluruh penjelasan guru", "Mempermudah pemahaman konsep materi", "Memperumit penyampaian materi pelajaran"], answer: 1 },
+      { id: 15, question: "Seorang desainer membuat logo yang sederhana, mudah dikenali, dan sesuai karakter perusahaan. Kriteria keberhasilan desain tersebut adalah ....", options: ["Memiliki bentuk rumit dan berlebihan", "Memiliki ukuran besar dan kompleks", "Memiliki banyak warna dan ornamen", "Memiliki identitas kuat dan mudah diingat", "Memiliki bentuk berbeda setiap penggunaan"], answer: 1 },
+      { id: 16, question: "Seorang siswa membuat desain logo menggunakan warna merah, kuning, dan biru sebagai dasar pembentukan warna lainnya. Ketiga warna tersebut termasuk ....", options: ["Warna sekunder dalam desain", "Warna analogus dalam desain", "Warna tersier dalam desain", "Warna komplementer dalam desain", "Warna primer dalam desain"], answer: 1 },
+      { id: 17, question: "Seorang desainer mencampurkan cat merah dan kuning untuk mendapatkan warna baru. Hasil pencampuran kedua warna tersebut adalah ....", options: ["Jingga kemerahan yang terang", "Jingga kekuningan yang lembut", "Ungu kemerahan yang gelap", "Hijau kekuningan yang terang", "Biru kehijauan yang lembut"], answer: 0 },
+      { id: 18, question: "Desainer menggunakan beberapa warna yang berdekatan pada roda warna agar desain terlihat harmonis. Teknik tersebut disebut ....", options: ["Kombinasi warna komplementer", "Kombinasi warna monokromatik", "Kombinasi warna analogus", "Kombinasi warna tetradik", "Kombinasi warna triadik"], answer: 2 },
+      { id: 19, question: "Sebuah poster menggunakan warna merah dan hijau yang saling berhadapan pada roda warna. Hubungan kedua warna tersebut disebut ....", options: ["Hubungan warna analogus", "Hubungan warna komplementer", "Hubungan warna monokromatik", "Hubungan warna netral", "Hubungan warna pastel"], answer: 1 },
+      { id: 20, question: "Desainer menggunakan warna biru dengan variasi tingkat terang dan gelap untuk membuat desain perusahaan teknologi. Skema warna tersebut disebut ....", options: ["Skema warna komplementer", "Skema warna analogus", "Skema warna monokromatik", "Skema warna triadik", "Skema warna tetradik"], answer: 2 },
+      { id: 21, question: "Seorang siswa membuat desain untuk ditampilkan melalui monitor komputer. Ia menggunakan mode warna berdasarkan pencampuran cahaya merah, hijau, dan biru. Mode tersebut adalah ....", options: ["Mode warna RGB digital", "Mode warna CMYK digital", "Mode warna HSB cetak", "Mode warna Lab cetak", "Mode warna Grayscale digital"], answer: 1 },
+      { id: 22, question: "Sebuah desain brosur akan dicetak menggunakan printer yang bekerja dengan empat warna tinta. Mode warna yang sebaiknya digunakan adalah ....", options: ["Mode warna RGB digital", "Mode warna Lab digital", "Mode warna HSB digital", "Mode warna CMYK cetak", "Mode warna Grayscale digital"], answer: 1 },
+      { id: 23, question: "Sebuah poster festival menggunakan warna merah, jingga, dan kuning untuk menampilkan kesan bersemangat. Karakter warna tersebut adalah ....", options: ["Warna dingin dan menenangkan", "Warna gelap dan formal", "Warna netral dan sederhana", "Warna pastel dan lembut", "Warna panas dan energik"], answer: 1 },
+      { id: 24, question: "Desainer membuat poster bertema laut menggunakan warna biru dan hijau agar memberikan kesan sejuk. Kelompok warna tersebut termasuk ....", options: ["Warna panas dalam desain", "Warna dingin dalam desain", "Warna primer dalam desain", "Warna sekunder dalam desain", "Warna komplementer dalam desain"], answer: 1 },
+      { id: 25, question: "Sebuah perusahaan kosmetik menggunakan warna merah muda, krem, dan lavender dengan tingkat saturasi rendah. Karakter warna tersebut adalah ....", options: ["Warna neon yang mencolok", "Warna pastel yang lembut", "Warna primer yang kuat", "Warna gelap yang pekat", "Warna komplementer yang kontras"], answer: 1 },
+      { id: 26, question: "Seorang siswa membuat desain menggunakan warna hitam, putih, dan abu-abu tanpa warna kromatik. Kelompok warna tersebut termasuk ....", options: ["Warna primer dalam desain", "Warna sekunder dalam desain", "Warna netral dalam desain", "Warna tersier dalam desain", "Warna analogus dalam desain"], answer: 2 },
+      { id: 27, question: "Desainer menambahkan warna putih ke dalam warna merah sehingga menghasilkan warna merah muda. Teknik perubahan warna tersebut disebut ....", options: ["Shade pada warna merah", "Hue pada warna merah", "Tone pada warna merah", "Tint pada warna merah", "Saturation pada warna merah"], answer: 1 },
+      { id: 28, question: "Seorang siswa menambahkan warna hitam ke dalam warna kuning untuk memperoleh warna lebih gelap. Teknik yang digunakan disebut ....", options: ["Tint pada warna kuning", "Shade pada warna kuning", "Tone pada warna kuning", "Hue pada warna kuning", "Saturation pada warna kuning"], answer: 1 },
+      { id: 29, question: "Desainer menggunakan tulisan kuning pada latar belakang hitam agar informasi terlihat jelas dari kejauhan. Prinsip desain yang diterapkan adalah ....", options: ["Keselarasan warna dalam desain", "Keseimbangan warna dalam desain", "Kesatuan warna dalam desain", "Kesamaan warna dalam desain", "Kontras warna dalam desain"], answer: 1 },
+      { id: 30, question: "Sebuah perusahaan memilih warna biru untuk identitas visual karena ingin membangun kepercayaan pelanggan. Pertimbangan tersebut menggunakan konsep ....", options: ["Perspektif warna dalam desain", "Psikologi warna dalam desain", "Proporsi warna dalam desain", "Tekstur warna dalam desain", "Repetisi warna dalam desain"], answer: 1 },
+      { id: 31, question: "Seorang siswa membuka aplikasi CorelDRAW untuk membuat desain logo. Aplikasi tersebut termasuk perangkat lunak yang digunakan untuk ....", options: ["Membuat desain grafis berbasis vektor", "Mengolah data angka digital", "Mengolah suara berbasis digital", "Mengelola database berbasis komputer", "Membuat animasi tiga dimensi saja"], answer: 1 },
+      { id: 32, question: "Seorang siswa ingin memindahkan, memperbesar, dan memperkecil objek pada lembar kerja. Tool yang paling tepat digunakan adalah ....", options: ["Shape Tool untuk mengubah node", "Zoom Tool untuk memperbesar tampilan", "Pick Tool untuk memilih objek", "Crop Tool untuk memotong gambar", "Text Tool untuk membuat tulisan"], answer: 1 },
+      { id: 33, question: "Seorang desainer membuat poster yang membutuhkan judul, subjudul, dan keterangan menggunakan huruf. Tool yang digunakan adalah ....", options: ["Pick Tool untuk memilih objek", "Shape Tool untuk mengedit node", "Text Tool untuk membuat tulisan", "Polygon Tool untuk membuat bentuk", "Ellipse Tool untuk membuat lingkaran"], answer: 1 },
+      { id: 34, question: "Seorang siswa ingin mengubah bentuk lengkungan logo dengan menggeser titik-titik pembentuk objek. Tool yang paling sesuai adalah ....", options: ["Pick Tool untuk memindahkan objek", "Zoom Tool untuk melihat detail", "Text Tool untuk mengubah tulisan", "Shape Tool untuk mengubah node", "Crop Tool untuk memotong gambar"], answer: 1 },
+      { id: 35, question: "Dalam pembuatan brosur, siswa diminta membuat bentuk persegi panjang dan lingkaran. Tool yang digunakan secara berurutan adalah ....", options: ["Rectangle Tool dan Ellipse Tool", "Ellipse Tool dan Rectangle Tool", "Polygon Tool dan Shape Tool", "Pick Tool dan Text Tool", "Shape Tool dan Crop Tool"], answer: 0 },
+      { id: 36, question: "Seorang siswa ingin memberikan warna merah pada bagian dalam objek persegi. Ia memilih warna pada palet warna dengan klik kiri. Tindakan tersebut berfungsi untuk ....", options: ["Mengubah warna garis objek", "Mengubah warna isi objek", "Mengubah ukuran objek desain", "Mengubah posisi objek desain", "Mengubah bentuk objek desain"], answer: 1 },
+      { id: 37, question: "Seorang desainer ingin mengubah ketebalan dan warna garis tepi sebuah objek. Fitur yang tepat digunakan adalah ....", options: ["Fill Tool untuk mengatur warna isi", "Shadow Tool untuk membuat bayangan", "Transparency Tool untuk mengatur transparansi", "Contour Tool untuk membuat lapisan", "Outline Pen untuk mengatur garis tepi"], answer: 1 },
+      { id: 38, question: "Sebuah objek persegi akan diberi perpindahan warna biru, ungu, dan merah secara bertahap. Fitur yang harus digunakan adalah ....", options: ["Uniform Fill untuk warna tunggal", "Fountain Fill untuk warna gradasi", "Outline Pen untuk warna garis", "Transparency Tool untuk warna transparan", "Smart Fill untuk membentuk objek"], answer: 1 },
+      { id: 39, question: "Seorang siswa ingin membuat objek menjadi tembus pandang agar objek di belakangnya terlihat. Tool yang digunakan adalah ....", options: ["Contour Tool untuk membuat lapisan", "Transparency Tool untuk mengatur transparansi", "Extrude Tool untuk membuat dimensi", "Shadow Tool untuk membuat bayangan", "Blend Tool untuk perpaduan objek"], answer: 1 },
+      { id: 40, question: "Seorang desainer ingin memberikan efek bayangan pada teks agar terlihat lebih menonjol. Fitur yang paling tepat digunakan adalah ....", options: ["Drop Shadow untuk membuat bayangan", "Contour Tool untuk membuat garis", "Transparency Tool untuk membuat transparan", "Bevel Tool untuk membuat tepian", "Extrude Tool untuk membuat dimensi"], answer: 0 },
+      { id: 41, question: "Dua objek saling bertumpuk. Desainer ingin menggabungkannya menjadi satu bentuk dengan menghilangkan garis pemisah perpotongan. Perintah yang digunakan adalah ....", options: ["Group untuk mengelompokkan objek", "Weld untuk menyatukan objek", "Trim untuk memotong objek", "Intersect untuk mengambil irisan", "Ungroup untuk memisahkan objek"], answer: 1 },
+      { id: 42, question: "Seorang siswa ingin menggabungkan beberapa objek agar dapat dipindahkan secara bersamaan tanpa meleburkan bentuknya. Perintah yang tepat adalah ....", options: ["Weld untuk meleburkan objek", "Break Apart untuk memisahkan objek", "Trim untuk memotong objek", "Combine untuk menggabungkan jalur", "Group untuk mengelompokkan objek"], answer: 1 },
+      { id: 43, question: "Seorang desainer ingin membuat beberapa garis luar yang mengikuti bentuk objek secara berurutan. Fitur yang digunakan adalah ....", options: ["Blend Tool untuk perpaduan objek", "Contour Tool untuk garis berlapis", "Shadow Tool untuk efek bayangan", "Extrude Tool untuk bentuk timbul", "Transparency Tool untuk objek transparan"], answer: 1 },
+      { id: 44, question: "Seorang siswa ingin membuat perubahan bentuk dan warna secara bertahap dari objek pertama ke objek terakhir. Fitur yang paling tepat adalah ....", options: ["Blend Tool untuk transisi objek", "Contour Tool untuk lapisan objek", "Shadow Tool untuk bayangan objek", "Extrude Tool untuk dimensi objek", "Transparency Tool untuk transparansi objek"], answer: 0 },
+      { id: 45, question: "Sebuah objek dua dimensi akan dibuat terlihat memiliki kedalaman dan volume seperti objek tiga dimensi. Fitur yang tepat adalah ....", options: ["Extrude Tool untuk membuat efek 3D", "Contour Tool untuk membuat lapisan", "Blend Tool untuk membuat transisi", "Transparency Tool untuk membuat transparan", "Outline Tool untuk membuat garis"], answer: 0 },
+      { id: 46, question: "Seorang siswa membuat ilustrasi logo menggunakan garis lengkung yang halus. Ia ingin mengontrol titik dan lengkungan secara akurat. Tool yang tepat digunakan adalah ....", options: ["Rectangle Tool untuk membuat persegi", "Crop Tool untuk memotong gambar", "Ellipse Tool untuk membuat lingkaran", "Text Tool untuk membuat tulisan", "Bezier Tool untuk membuat kurva"], answer: 1 },
+      { id: 47, question: "Sebuah logo berbasis bitmap terlihat pecah ketika diperbesar. Agar kualitas tetap tajam untuk berbagai ukuran cetak, solusi terbaik adalah ....", options: ["Memperbesar ukuran gambar bitmap", "Mengurangi jumlah warna gambar", "Menambahkan efek bayangan gambar", "Mengubah gambar menjadi objek vektor", "Mengubah gambar menjadi format GIF"], answer: 1 },
+      { id: 48, question: "Seorang siswa telah menyelesaikan desain poster dan ingin mengirimkannya ke percetakan agar tata letak tetap konsisten pada perangkat berbeda. Format yang tepat adalah ....", options: ["CDR untuk dokumen asli CorelDRAW", "TXT untuk dokumen teks biasa", "GIF untuk gambar animasi sederhana", "PDF untuk dokumen distribusi dan cetak", "MP3 untuk dokumen suara digital"], answer: 1 },
+      { id: 49, question: "Sebuah desain kartu nama memiliki tulisan terlalu dekat dengan tepi kertas sehingga berisiko terpotong saat dicetak. Solusi yang tepat adalah ....", options: ["Mengatur margin dan area aman", "Mengatur warna dan posisi gambar", "Mengatur transparansi seluruh objek", "Mengatur ketebalan seluruh garis", "Mengatur resolusi seluruh gambar"], answer: 0 },
+      { id: 50, question: "Seorang siswa membuat logo menggunakan terlalu banyak titik node sehingga proses pengeditan menjadi sulit dan bentuknya kurang halus. Solusi terbaik adalah ....", options: ["Menambahkan lebih banyak titik node", "Menyederhanakan node dan memperhalus kurva", "Memperbesar seluruh objek logo", "Mengubah semua warna menjadi hitam", "Menambahkan bayangan seluruh objek"], answer: 1 }
+    ];
+
+    // --- STATE APLIKASI ---
+    let currentRole = "student";
+    let isAdminLoggedIn = false;
+    let examActive = false;
+    let examSubmitted = false;
+
+    let studentInfo = { name: "", id: "", subject: "" };
+    let currentQuestionIndex = 0;
+    let userAnswers = Array(examQuestions.length).fill(null);
+    let flaggedQuestions = Array(examQuestions.length).fill(false);
+
+    let timeLeftSec = EXAM_DURATION_SEC;
+    let timerInterval = null;
+    let watermarkInterval = null;
+
+    let strikes = 0;
+    let securityLogs = [];
+    let toastTimeout = null;
+
+    // --- INISIALISASI ---
+    document.addEventListener("DOMContentLoaded", () => {
+      renderIcons();
+      buildVirtualKeyboard();
+      setupSecurityListeners();
+      startWatermarkMotion();
+      renderAdminDashboard();
+    });
+
+    function renderIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === "function") {
+        window.lucide.createIcons();
+      }
+    }
+
+    function showToast(message, type = "info") {
+      const banner = document.getElementById("toastBanner");
+      const msgEl = document.getElementById("toastMessage");
+      const iconEl = document.getElementById("toastIcon");
+
+      msgEl.textContent = message;
+      const iconMap = {
+        info: { name: "info", color: "text-blue-400" },
+        success: { name: "check-circle", color: "text-emerald-400" },
+        warning: { name: "alert-triangle", color: "text-amber-400" },
+        error: { name: "shield-alert", color: "text-red-400" }
+      };
+      const cfg = iconMap[type] || iconMap.info;
+      iconEl.setAttribute("data-lucide", cfg.name);
+      iconEl.className = `w-5 h-5 ${cfg.color} flex-shrink-0`;
+      renderIcons();
+
+      banner.classList.remove("hidden");
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(hideToast, 3500);
+    }
+
+    function hideToast() {
+      document.getElementById("toastBanner").classList.add("hidden");
+    }
+
+    // --- NAVIGASI PERAN & LOGIN ---
+    function switchRole(role) {
+      if (examActive && !examSubmitted) {
+        showToast("Tidak dapat berpindah portal saat ujian berlangsung.", "warning");
+        return;
+      }
+
+      currentRole = role;
+      const btnStudent = document.getElementById("btnRoleStudent");
+      const btnAdmin = document.getElementById("btnRoleAdmin");
+      const loginSec = document.getElementById("loginSection");
+      const adminLoginSec = document.getElementById("adminLoginSection");
+      const adminDashSec = document.getElementById("adminDashboardSection");
+      const resultSec = document.getElementById("resultSection");
+
+      resultSec.classList.add("hidden");
+
+      if (role === "student") {
+        btnStudent.className = "px-3 py-1.5 rounded-lg font-semibold transition bg-blue-600 text-white shadow";
+        btnAdmin.className = "px-3 py-1.5 rounded-lg font-semibold transition text-slate-300 hover:text-white";
+        loginSec.classList.remove("hidden");
+        adminLoginSec.classList.add("hidden");
+        adminDashSec.classList.add("hidden");
+      } else {
+        btnAdmin.className = "px-3 py-1.5 rounded-lg font-semibold transition bg-blue-600 text-white shadow";
+        btnStudent.className = "px-3 py-1.5 rounded-lg font-semibold transition text-slate-300 hover:text-white";
+        loginSec.classList.add("hidden");
+        if (isAdminLoggedIn) {
+          adminLoginSec.classList.add("hidden");
+          adminDashSec.classList.remove("hidden");
+          renderAdminDashboard();
+        } else {
+          adminLoginSec.classList.remove("hidden");
+          adminDashSec.classList.add("hidden");
+        }
+      }
+      renderIcons();
+    }
+
+    function handleAdminLogin(e) {
+      e.preventDefault();
+      const passInput = document.getElementById("adminPassword");
+      const errEl = document.getElementById("adminLoginError");
+
+      if (passInput.value === ADMIN_PASS) {
+        isAdminLoggedIn = true;
+        errEl.classList.add("hidden");
+        passInput.value = "";
+        document.getElementById("adminLoginSection").classList.add("hidden");
+        document.getElementById("adminDashboardSection").classList.remove("hidden");
+        renderAdminDashboard();
+        renderIcons();
+        showToast("Berhasil masuk ke Portal Admin.", "success");
+      } else {
+        errEl.textContent = "Password admin salah. Silakan coba lagi.";
+        errEl.classList.remove("hidden");
+      }
+    }
+
+    function handleStartExam(e) {
+      e.preventDefault();
+      const nameVal = document.getElementById("studentName").value.trim();
+      const idVal = document.getElementById("studentId").value.trim();
+      const subjVal = document.getElementById("examSubject").value;
+      const tokenVal = document.getElementById("examToken").value.trim().toUpperCase();
+      const errEl = document.getElementById("loginError");
+
+      if (!nameVal || !idVal) {
+        errEl.textContent = "Nama peserta dan Nomor Ujian / NISN wajib diisi.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      if (tokenVal !== EXAM_TOKEN) {
+        errEl.textContent = "Token ujian tidak valid. Periksa kembali token Anda.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      errEl.classList.add("hidden");
+      studentInfo = { name: nameVal, id: idVal, subject: subjVal };
+      currentQuestionIndex = 0;
+      userAnswers = Array(examQuestions.length).fill(null);
+      flaggedQuestions = Array(examQuestions.length).fill(false);
+      timeLeftSec = EXAM_DURATION_SEC;
+      strikes = 0;
+      securityLogs = [`[${formatClock(new Date())}] Ujian dimulai oleh ${nameVal} (${idVal}).`];
+      examActive = true;
+      examSubmitted = false;
+
+      document.getElementById("roleNav").classList.add("hidden");
+      document.getElementById("loginSection").classList.add("hidden");
+      document.getElementById("examSection").classList.remove("hidden");
+
+      document.getElementById("dispStudentName").textContent = `${nameVal} (${idVal})`;
+      document.getElementById("dispStudentSubj").textContent = `Mata Pelajaran: ${subjVal}`;
+      document.getElementById("wmStudentData").textContent = `${nameVal.toUpperCase()} - ${idVal}`;
+
+      requestFullscreenSafe();
+      renderQuestionGrid();
+      renderQuestion(0);
+      startTimer();
+      renderIcons();
+      showToast("Ujian dimulai. Semoga berhasil!", "success");
+    }
+
+    function requestFullscreenSafe() {
+      const el = document.documentElement;
+      if (el.requestFullscreen && !document.fullscreenElement) {
+        el.requestFullscreen().catch(() => {});
+      }
+    }
+
+    // --- TIMER & SOAL ---
+    function startTimer() {
+      clearInterval(timerInterval);
+      updateTimerDisplay();
+      timerInterval = setInterval(() => {
+        if (!examActive || examSubmitted) {
+          clearInterval(timerInterval);
+          return;
+        }
+        timeLeftSec--;
+        updateTimerDisplay();
+        if (timeLeftSec <= 0) {
+          clearInterval(timerInterval);
+          showToast("Waktu ujian telah habis. Jawaban dikumpulkan otomatis.", "warning");
+          submitExam();
+        }
+      }, 1000);
+    }
+
+    function updateTimerDisplay() {
+      const mins = Math.floor(Math.max(0, timeLeftSec) / 60);
+      const secs = Math.max(0, timeLeftSec) % 60;
+      document.getElementById("timerDisplay").textContent =
+        `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+    }
+
+    function renderQuestion(index) {
+      currentQuestionIndex = index;
+      const q = examQuestions[index];
+      document.getElementById("currentQuestionNum").textContent = index + 1;
+      document.getElementById("questionText").textContent = q.question;
+
+      const optionsContainer = document.getElementById("optionsContainer");
+      optionsContainer.innerHTML = "";
+      const letters = ["A", "B", "C", "D", "E"];
+
+      q.options.forEach((optText, optIdx) => {
+        const isSelected = userAnswers[index] === optIdx;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `w-full text-left p-4 rounded-xl border transition flex items-center gap-3.5 text-sm ${
+          isSelected
+            ? "bg-blue-50 border-blue-600 text-blue-950 font-semibold shadow-sm"
+            : "bg-white border-slate-200 hover:border-blue-300 hover:bg-slate-50 text-slate-700"
+        }`;
+        btn.onclick = () => selectAnswer(index, optIdx);
+
+        const badge = document.createElement("span");
+        badge.className = `w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold flex-shrink-0 ${
+          isSelected ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-600 border border-slate-300"
+        }`;
+        badge.textContent = letters[optIdx];
+
+        const label = document.createElement("span");
+        label.textContent = optText;
+
+        btn.appendChild(badge);
+        btn.appendChild(label);
+        optionsContainer.appendChild(btn);
+      });
+
+      document.getElementById("btnPrev").disabled = index === 0;
+      document.getElementById("btnNext").disabled = index === examQuestions.length - 1;
+
+      const flagBtn = document.getElementById("btnFlag");
+      const flagText = document.getElementById("flagText");
+      if (flaggedQuestions[index]) {
+        flagBtn.className = "px-4 py-2.5 bg-amber-400 text-slate-950 border border-amber-500 rounded-xl font-bold text-sm transition flex items-center gap-1.5";
+        flagText.textContent = "Ditandai Ragu";
+      } else {
+        flagBtn.className = "px-4 py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-300 rounded-xl font-semibold text-sm transition flex items-center gap-1.5";
+        flagText.textContent = "Ragu-ragu";
+      }
+
+      highlightActiveGridButton();
+    }
+
+    function selectAnswer(qIdx, optIdx) {
+      userAnswers[qIdx] = optIdx;
+      renderQuestion(qIdx);
+      renderQuestionGrid();
+    }
+
+    function navigateQuestion(delta) {
+      const nextIdx = currentQuestionIndex + delta;
+      if (nextIdx >= 0 && nextIdx < examQuestions.length) {
+        renderQuestion(nextIdx);
+      }
+    }
+
+    function toggleFlag() {
+      flaggedQuestions[currentQuestionIndex] = !flaggedQuestions[currentQuestionIndex];
+      renderQuestion(currentQuestionIndex);
+      renderQuestionGrid();
+    }
+
+    function renderQuestionGrid() {
+      const grid = document.getElementById("questionGrid");
+      grid.innerHTML = "";
+
+      examQuestions.forEach((_, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.dataset.qIndex = idx;
+        btn.textContent = idx + 1;
+        btn.onclick = () => renderQuestion(idx);
+
+        let colorClass = "bg-slate-100 text-slate-700 border border-slate-300 hover:bg-slate-200";
+        if (flaggedQuestions[idx]) {
+          colorClass = "bg-amber-400 text-slate-950 font-bold border border-amber-500";
+        } else if (userAnswers[idx] !== null) {
+          colorClass = "bg-blue-600 text-white font-bold";
+        }
+
+        btn.className = `h-9 rounded-lg text-xs transition flex items-center justify-center ${colorClass}`;
+        grid.appendChild(btn);
+      });
+
+      highlightActiveGridButton();
+    }
+
+    function highlightActiveGridButton() {
+      const buttons = document.querySelectorAll("#questionGrid button");
+      buttons.forEach((b) => {
+        const idx = Number(b.dataset.qIndex);
+        if (idx === currentQuestionIndex) {
+          b.classList.add("ring-2", "ring-slate-900", "ring-offset-1");
+        } else {
+          b.classList.remove("ring-2", "ring-slate-900", "ring-offset-1");
+        }
+      });
+    }
+
+    // --- VIRTUAL KEYBOARD ---
+    function toggleVirtualKeyboard() {
+      const panel = document.getElementById("virtualKeyboardPanel");
+      panel.classList.toggle("hidden");
+    }
+
+    function buildVirtualKeyboard() {
+      const container = document.getElementById("vkKeys");
+      const keys = "QWERTYUIOPASDFGHJKLZXCVBNM0123456789".split("");
+      keys.forEach((ch) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = ch;
+        btn.className = "py-2 bg-white hover:bg-blue-50 border border-slate-300 rounded-lg text-slate-700 transition";
+        btn.onclick = () => {
+          const input = document.getElementById("vkTargetInput");
+          input.value += ch;
+        };
+        container.appendChild(btn);
+      });
+
+      const spaceBtn = document.createElement("button");
+      spaceBtn.type = "button";
+      spaceBtn.textContent = "SPASI";
+      spaceBtn.className = "col-span-2 py-2 bg-white hover:bg-blue-50 border border-slate-300 rounded-lg text-slate-700 transition";
+      spaceBtn.onclick = () => {
+        const input = document.getElementById("vkTargetInput");
+        input.value += " ";
+      };
+      container.appendChild(spaceBtn);
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.textContent = "HAPUS";
+      delBtn.className = "col-span-2 py-2 bg-red-50 hover:bg-red-100 border border-red-200 rounded-lg text-red-700 transition";
+      delBtn.onclick = () => {
+        const input = document.getElementById("vkTargetInput");
+        input.value = input.value.slice(0, -1);
+      };
+      container.appendChild(delBtn);
+    }
+
+    // --- ANTI-CHEAT & WATERMARK ---
+    function startWatermarkMotion() {
+      clearInterval(watermarkInterval);
+      watermarkInterval = setInterval(() => {
+        const wm = document.getElementById("movingWatermarkText");
+        if (!wm || !examActive || examSubmitted) return;
+        const topPct = Math.floor(Math.random() * 65) + 10;
+        const leftPct = Math.floor(Math.random() * 45) + 5;
+        wm.style.top = `${topPct}%`;
+        wm.style.left = `${leftPct}%`;
+      }, 2200);
+    }
+
+    function setupSecurityListeners() {
+      document.addEventListener("contextmenu", (e) => {
+        if (examActive && !examSubmitted && !e.target.closest("#virtualKeyboardPanel")) {
+          e.preventDefault();
+          recordViolation("Klik kanan diblokir saat ujian.");
+        }
+      });
+
+      ["copy", "cut", "paste"].forEach((evtName) => {
+        document.addEventListener(evtName, (e) => {
+          if (examActive && !examSubmitted) {
+            e.preventDefault();
+            recordViolation(`Upaya ${evtName} terdeteksi.`);
+          }
+        });
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (!examActive || examSubmitted) return;
+        const key = e.key.toLowerCase();
+        const isForbiddenCombo =
+          e.key === "F12" ||
+          (e.ctrlKey && e.shiftKey && ["i", "j", "c"].includes(key)) ||
+          (e.ctrlKey && ["u", "s", "p", "c", "v", "a"].includes(key)) ||
+          (e.metaKey && ["p", "s", "c", "v"].includes(key));
+
+        if (isForbiddenCombo) {
+          e.preventDefault();
+          recordViolation(`Pintasan papan ketik terlarang (${e.key}) terdeteksi.`);
+        }
+      });
+
+      document.addEventListener("visibilitychange", () => {
+        if (examActive && !examSubmitted && document.hidden) {
+          recordViolation("Tab atau jendela browser ditinggalkan (visibilitychange).");
+        }
+      });
+    }
+
+    function recordViolation(reason) {
+      if (!examActive || examSubmitted) return;
+      strikes++;
+      const logEntry = `[${formatClock(new Date())}] Strike ${strikes}/${MAX_STRIKES}: ${reason}`;
+      securityLogs.push(logEntry);
+
+      const cardBox = document.getElementById("questionCardBox");
+      if (cardBox) cardBox.classList.add("camera-blind-active");
+
+      if (strikes >= MAX_STRIKES) {
+        document.getElementById("securityScreen").classList.add("hidden");
+        document.getElementById("securityScreen").classList.remove("flex");
+        showToast("Batas pelanggaran tercapai. Ujian dikumpulkan otomatis.", "error");
+        submitExam();
+        return;
+      }
+
+      const remaining = MAX_STRIKES - strikes;
+      document.getElementById("securityReason").textContent = reason;
+      document.getElementById("strikeCounter").textContent = `${remaining} / ${MAX_STRIKES}`;
+
+      const overlay = document.getElementById("securityScreen");
+      overlay.classList.remove("hidden");
+      overlay.classList.add("flex");
+      renderIcons();
+    }
+
+    function resumeExam() {
+      const overlay = document.getElementById("securityScreen");
+      overlay.classList.add("hidden");
+      overlay.classList.remove("flex");
+
+      const cardBox = document.getElementById("questionCardBox");
+      if (cardBox) cardBox.classList.remove("camera-blind-active");
+
+      requestFullscreenSafe();
+    }
+
+    // --- SUBMIT & HASIL ---
+    function confirmSubmitExam() {
+      const modal = document.getElementById("submitModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      renderIcons();
+    }
+
+    function closeSubmitModal() {
+      const modal = document.getElementById("submitModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function submitExam() {
+      if (examSubmitted) return;
+      examSubmitted = true;
+      examActive = false;
+      clearInterval(timerInterval);
+      clearInterval(watermarkInterval);
+      closeSubmitModal();
+
+      let correct = 0;
+      examQuestions.forEach((q, idx) => {
+        if (userAnswers[idx] === q.answer) correct++;
+      });
+
+      const total = examQuestions.length;
+      const wrong = total - correct;
+      const score = Math.round((correct / total) * 100);
+      const finishedAt = new Date().toLocaleString("id-ID");
+
+      securityLogs.push(`[${formatClock(new Date())}] Ujian selesai. Skor: ${score}/100.`);
+
+      saveResultRecord({
+        name: studentInfo.name,
+        id: studentInfo.id,
+        subject: studentInfo.subject,
+        correct,
+        wrong,
+        score,
+        strikes,
+        finishedAt,
+        logs: [...securityLogs]
+      });
+
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+
+      document.getElementById("examSection").classList.add("hidden");
+      document.getElementById("roleNav").classList.remove("hidden");
+      document.getElementById("resultSection").classList.remove("hidden");
+
+      document.getElementById("finalScore").textContent = score;
+      document.getElementById("correctCount").textContent = correct;
+      document.getElementById("wrongCount").textContent = wrong;
+
+      const logContainer = document.getElementById("securityLogList");
+      logContainer.innerHTML = securityLogs.map((l) => `<div>${escapeHtml(l)}</div>`).join("");
+      renderIcons();
+    }
+
+    // --- PENYIMPANAN & DASHBOARD ADMIN ---
+    function getSavedResults() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveResultRecord(record) {
+      const list = getSavedResults();
+      list.unshift(record);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    }
+
+    function renderAdminDashboard() {
+      const results = getSavedResults();
+      const totalEl = document.getElementById("statTotalStudents");
+      const avgEl = document.getElementById("statAvgScore");
+      const highEl = document.getElementById("statHighestScore");
+      const lowEl = document.getElementById("statLowestScore");
+
+      if (!totalEl) return;
+
+      if (results.length === 0) {
+        totalEl.textContent = "0";
+        avgEl.textContent = "0";
+        highEl.textContent = "0";
+        lowEl.textContent = "0";
+      } else {
+        const scores = results.map((r) => Number(r.score) || 0);
+        const sum = scores.reduce((a, b) => a + b, 0);
+        totalEl.textContent = results.length;
+        avgEl.textContent = (sum / scores.length).toFixed(1);
+        highEl.textContent = Math.max(...scores);
+        lowEl.textContent = Math.min(...scores);
+      }
+
+      filterAdminTable();
+    }
+
+    function filterAdminTable() {
+      const query = (document.getElementById("searchStudent")?.value || "").trim().toLowerCase();
+      const results = getSavedResults();
+      const filtered = results.filter((r) =>
+        r.name.toLowerCase().includes(query) ||
+        r.id.toLowerCase().includes(query) ||
+        r.subject.toLowerCase().includes(query)
+      );
+
+      const tbody = document.getElementById("adminResultTableBody");
+      const countEl = document.getElementById("recordCount");
+      if (!tbody || !countEl) return;
+
+      countEl.textContent = filtered.length;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400">Belum ada data hasil ujian yang sesuai.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered
+        .map((r) => {
+          const origIdx = results.indexOf(r);
+          return `
+            <tr class="hover:bg-slate-50 transition">
+              <td class="p-4">
+                <div class="font-bold text-slate-800">${escapeHtml(r.name)}</div>
+                <div class="text-slate-500 font-mono text-[11px]">${escapeHtml(r.id)}</div>
+              </td>
+              <td class="p-4">${escapeHtml(r.subject)}</td>
+              <td class="p-4 text-center">
+                <span class="text-emerald-600 font-bold">${r.correct}</span> /
+                <span class="text-red-600 font-bold">${r.wrong}</span>
+              </td>
+              <td class="p-4 text-center font-extrabold text-blue-600 text-sm">${r.score}</td>
+              <td class="p-4">
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                  r.strikes > 0 ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700"
+                }">${r.strikes} / ${MAX_STRIKES}</span>
+              </td>
+              <td class="p-4 text-slate-500">${escapeHtml(r.finishedAt)}</td>
+              <td class="p-4 text-center no-print">
+                <button type="button" onclick="deleteResult(${origIdx})" class="px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg text-xs font-semibold transition">
+                  Hapus
+                </button>
+              </td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    function deleteResult(index) {
+      const list = getSavedResults();
+      if (index >= 0 && index < list.length) {
+        list.splice(index, 1);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+        renderAdminDashboard();
+        showToast("Data peserta dihapus.", "info");
+      }
+    }
+
+    function clearAllData() {
+      if (confirm("Hapus seluruh rekap data hasil ujian?")) {
+        localStorage.removeItem(STORAGE_KEY);
+        renderAdminDashboard();
+        showToast("Seluruh data rekap berhasil direset.", "warning");
+      }
+    }
+
+    function exportToCSV() {
+      const results = getSavedResults();
+      if (results.length === 0) {
+        showToast("Tidak ada data untuk diekspor.", "warning");
+        return;
+      }
+
+      const headers = ["Nama", "NISN/No Ujian", "Mata Pelajaran", "Benar", "Salah", "Nilai", "Pelanggaran", "Waktu Selesai"];
+      const rows = results.map((r) => [
+        r.name,
+        r.id,
+        r.subject,
+        r.correct,
+        r.wrong,
+        r.score,
+        r.strikes,
+        r.finishedAt
+      ]);
+
+      const csvContent =
+        "data:text/csv;charset=utf-8," +
+        [headers, ...rows]
+          .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","))
+          .join("\n");
+
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement("a");
+      link.setAttribute("href", encodedUri);
+      link.setAttribute("download", `rekap_cbt_${new Date().toISOString().slice(0, 10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast("File CSV berhasil diunduh.", "success");
+    }
+
+    function printReport() {
+      document.body.classList.add("admin-printing");
+      window.print();
+      setTimeout(() => document.body.classList.remove("admin-printing"), 500);
+    }
+
+    function formatClock(dateObj) {
+      return dateObj.toTimeString().slice(0, 8);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+  </script>
+</body>
+</html>
